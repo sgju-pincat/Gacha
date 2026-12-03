@@ -923,10 +923,13 @@ async function createGfx(stage) {
           float fres = pow(1.0 - max(dot(N, V), 0.0), 2.0);
           float crimp = step(0.5 - ${(CRIMP / PH).toFixed(4)}, abs(vUv.y - 0.5));
           vec3 irid = rainbow(dot(N, V) * 1.8 + vUv.y * 0.6 + c1 * 1.2 + uTime * 0.02);
-          float foil = 0.18 + 0.5 * crimp + 0.4 * fres;
+          // 제목 글씨가 있는 가운데 띠는 반사와 무지개 덮임을 약하게 해서 글자가 흐려지지 않게 한다
+          float tm = smoothstep(0.02, 0.1, vUv.x) * smoothstep(0.02, 0.1, 1.0 - vUv.x)
+                   * smoothstep(0.30, 0.36, vUv.y) * smoothstep(0.69, 0.63, vUv.y);
+          float foil = (0.18 + 0.5 * crimp + 0.4 * fres) * (1.0 - 0.55 * tm);
           vec3 col = base * diff;
           col = mix(col, col * 0.55 + irid * 0.75, foil);
-          col += spec * vec3(1.0, 0.97, 0.92);
+          col += spec * (1.0 - 0.8 * tm) * vec3(1.0, 0.97, 0.92);
           float e = min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y));
           col += uGlow * smoothstep(0.05, 0.0, e) * (vec3(1.0, 0.85, 0.6) + uTint * 0.5) * 0.45;
           col += uGlow * 0.03 * (0.5 + 0.5 * sin(uTime * 20.0));
