@@ -281,8 +281,10 @@ function saveState() {
     else localStorage.removeItem(STORAGE_KEY);
   } catch (e) { /* 메모리에서만 유지 */ }
 }
+// 처음 열었을 때 채워 둘 기본 명단
+const DEFAULT_NAMES = '이예림,오해성,김혜민,황인성,전은채,김정주,김종욱,김상용,주수강,전주형,이근명,이기림,박민수,황민영,손문영,오서윤,김승부,이솔,스태피,박운기,송유미';
 function loadNamesText() {
-  try { return localStorage.getItem(NAMES_KEY) || ''; } catch (e) { return ''; }
+  try { return localStorage.getItem(NAMES_KEY) ?? DEFAULT_NAMES; } catch (e) { return DEFAULT_NAMES; }
 }
 function saveNamesText(t) {
   try { localStorage.setItem(NAMES_KEY, t); } catch (e) { /* 무시 */ }
