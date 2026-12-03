@@ -732,9 +732,10 @@ function drawPack(v, back, tearFrac, who) {
       g.shadowColor = '#fff'; g.shadowBlur = 30; g.fillStyle = '#fffaf0'; g.fillText(title, W / 2, H * 0.43);
       g.shadowBlur = 0;
     }
-    g.font = '58px "Jua", sans-serif';
-    g.lineWidth = 10; g.strokeText('님에게 줄 선물은?', W / 2, H * 0.545);
-    g.fillStyle = '#ffe9a8'; g.fillText('님에게 줄 선물은?', W / 2, H * 0.545);
+    const sub = '님은 누구에게 줄까요?';
+    fitFont(g, sub, W - 110, 58, 36, '"Jua", sans-serif');
+    g.lineWidth = 10; g.strokeText(sub, W / 2, H * 0.545);
+    g.fillStyle = '#ffe9a8'; g.fillText(sub, W / 2, H * 0.545);
     g.font = 'italic 700 34px "Playfair Display", serif'; g.fillStyle = 'rgba(255,255,255,.92)';
     g.lineWidth = 6; g.strokeStyle = 'rgba(40,10,70,.35)'; g.strokeText(EVENT_TITLE, W / 2, H * 0.625);
     g.fillText(EVENT_TITLE, W / 2, H * 0.625);
