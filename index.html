@@ -621,7 +621,7 @@ function drawCardFront(name, typeIdx, no, total) {
   return cv;
 }
 
-function drawCardBack() {
+function drawCardBack(label = '마니또') {
   const W = 720, H = 1008;
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
@@ -642,11 +642,52 @@ function drawCardBack() {
   for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.lineWidth = i % 2 ? 2 : 4; g.beginPath(); g.moveTo(0, 130); g.lineTo(0, i % 2 ? 200 : 240); g.stroke(); }
   g.restore();
   g.fillStyle = gold; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '700 78px "Gowun Batang", serif';
-  g.fillText('마니또', W / 2, H / 2 + 4);
+  drawBackLabel(g, label, W / 2, H / 2 + 4);
   g.font = '700 30px "Gowun Batang", serif';
   g.fillText('P A I R   C A R D', W / 2, H / 2 + 320);
   return cv;
+}
+
+// 뒷면 가운데 글씨: 안쪽 원(반지름 120) 안에 들어가도록 줄을 나누고 크기를 줄인다
+function wrapLines(g, text, maxW) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  const push = w => {
+    // 한 단어가 너무 길면 글자 단위로 자른다
+    for (const ch of [...w]) {
+      if (cur && g.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ''; }
+      cur += ch;
+    }
+  };
+  for (const w of words) {
+    const next = cur ? cur + ' ' + w : w;
+    if (g.measureText(next).width <= maxW) cur = next;
+    else { if (cur) lines.push(cur); cur = ''; if (g.measureText(w).width <= maxW) cur = w; else push(w); }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function drawBackLabel(g, text, cx, cy) {
+  const R0 = 112;
+  for (let fs = 78; fs >= 26; fs -= 2) {
+    g.font = `700 ${fs}px "Gowun Batang", serif`;
+    const lh = fs * 1.12;
+    // 줄 수에 따라 원 안의 폭이 달라지므로 가장 바깥 줄 기준 폭을 쓴다
+    for (let n = 1; n <= 4; n++) {
+      const half = lh * n / 2;
+      if (half > R0 * 0.92) break;
+      const edgeY = Math.max(0, half - lh / 2 + fs * 0.45);
+      const maxW = 2 * Math.sqrt(Math.max(0, R0 * R0 - edgeY * edgeY)) - 12;
+      const lines = wrapLines(g, text, maxW);
+      if (lines.length === n) {
+        lines.forEach((l, i) => g.fillText(l, cx, cy + (i - (n - 1) / 2) * lh));
+        return;
+      }
+    }
+  }
+  g.font = '700 26px "Gowun Batang", serif';
+  g.fillText(text, cx, cy);
 }
 
 const PACK_VARIANTS = [
@@ -1851,7 +1892,20 @@ async function createGfx(stage) {
     cardFloat = true;
   }
 
-  return { previewCard, setPackName, open, waitTear, autoTear, drawOut, waitFlip, flip, dismiss, dropInPack, finale, shuffleIntro, hidePack, resetPack, isLost: () => lost };
+  // 확인용: #back=글씨 로 뒷면 글씨를 바꿔 뒷면을 보여준다
+  function previewBack(text) {
+    backTex.image = drawCardBack(text);
+    backTex.needsUpdate = true;
+    disposeCard();
+    hidePack();
+    card = buildCard('이예림', 0, 1, CARD_TYPES.length);
+    scene.add(card);
+    card.position.set(0, 0.15, 3.0);
+    spinY = Math.PI;
+    cardFloat = true;
+  }
+
+  return { previewCard, previewBack, setPackName, open, waitTear, autoTear, drawOut, waitFlip, flip, dismiss, dropInPack, finale, shuffleIntro, hidePack, resetPack, isLost: () => lost };
 }
 
 // =====================================================================
@@ -2158,6 +2212,14 @@ async function fontsReady() {
   }
   // 카드 미리보기 (확인용)
   const prev = () => {
+    const b = location.hash.match(/^#back=(.+)$/);
+    if (b && gfx && !busy) {
+      show('setup', false); show('panel', false);
+      let t = b[1];
+      try { t = decodeURIComponent(t); } catch (e) { /* 그대로 쓴다 */ }
+      gfx.previewBack(t);
+      return;
+    }
     const m = location.hash.match(/^#card=(\d+)$/);
     if (!m || !gfx || busy) return;
     const i = Math.min(CARD_TYPES.length - 1, +m[1]);
