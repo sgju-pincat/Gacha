@@ -97,6 +97,13 @@
   #pickList .empty { color: var(--sub); cursor: default; }
   #pickList .empty:hover { background: none; color: var(--sub); }
   #progress { flex: 1; color: var(--sub); font-size: 14px; }
+  .toggle { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--sub); cursor: pointer; user-select: none; white-space: nowrap; }
+  .toggle input { position: absolute; opacity: 0; pointer-events: none; }
+  .toggle .knob { position: relative; width: 34px; height: 20px; border-radius: 10px; background: rgba(255,255,255,.18); transition: background .2s; }
+  .toggle .knob::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform .2s; }
+  .toggle input:checked + .knob { background: var(--gold); }
+  .toggle input:checked + .knob::after { transform: translateX(14px); }
+  .toggle input:focus-visible + .knob { outline: 2px solid var(--gold); outline-offset: 2px; }
 
   /* 연출 중 안내 */
   .float-top {
@@ -161,6 +168,7 @@
     </div>
     <div class="row">
       <span id="progress"></span>
+      <label class="toggle" title="켜 두면 뽑기가 끝날 때마다 아직 안 뽑은 사람 한 명이 자동으로 채워져요"><input type="checkbox" id="autoFill"><span class="knob"></span>자동 채우기</label>
       <button class="btn-ghost" id="resetBtn">↺ 처음부터</button>
     </div>
   </section>
@@ -231,13 +239,32 @@ function waitClick(id) {
 // =====================================================================
 // 카드 종류
 // =====================================================================
+// 종류마다 홀로그램 패턴(셰이더 uType = 순서), 색, 문양이 모두 다르다. h 는 홀로 색 두 가지
 const CARD_TYPES = [
-  { name: '레인보우 홀로', frame: ['#f6f7ff', '#aab6e0'], art: ['#4b23a8', '#0b1747'], emblem: 'star', glow: '#ffe08a', label: '#3d3170', plate: '#ebe3d2' },
-  { name: '크랙 아이스', frame: ['#e9fcff', '#86cde6'], art: ['#7fe0ff', '#174f98'], emblem: 'snow', glow: '#d8f6ff', label: '#1b4a6c', plate: '#e4eef2' },
-  { name: '갤럭시 글리터', frame: ['#2e2468', '#0f0a2c'], art: ['#22125a', '#03020c'], emblem: 'moon', glow: '#ffd36b', label: '#e6dcff', plate: '#ddd6ee' },
-  { name: '골드 프레임', frame: ['#ffe7a1', '#a8761f'], art: ['#86163a', '#25040f'], emblem: 'crown', glow: '#ffc44d', label: '#4f3206', plate: '#efe2c4' },
-  { name: '오로라 파스텔', frame: ['#ffe3f1', '#cdbdff'], art: ['#e0609f', '#4f7fd6'], emblem: 'heart', glow: '#ff8fc0', label: '#734463', plate: '#f1e4ec' },
-  { name: '프리즘', frame: ['#454b5e', '#14161e'], art: ['#11b9ab', '#5d1a92'], emblem: 'gem', glow: '#9ef0ff', label: '#e4f6ff', plate: '#dfe6ea' },
+  { name: '레인보우 홀로', frame: ['#f6f7ff', '#aab6e0'], art: ['#4b23a8', '#0b1747'], emblem: 'star', glow: '#ffe08a', label: '#3d3170', plate: '#ebe3d2', h: ['#ff7ac0', '#7fd6ff'] },
+  { name: '크랙 아이스', frame: ['#e9fcff', '#86cde6'], art: ['#7fe0ff', '#174f98'], emblem: 'snow', glow: '#d8f6ff', label: '#1b4a6c', plate: '#e4eef2', h: ['#bff4ff', '#4aa8ff'] },
+  { name: '갤럭시 글리터', frame: ['#2e2468', '#0f0a2c'], art: ['#22125a', '#03020c'], emblem: 'moon', glow: '#ffd36b', label: '#e6dcff', plate: '#ddd6ee', h: ['#b38cff', '#ffd36b'] },
+  { name: '골드 프레임', frame: ['#ffe7a1', '#a8761f'], art: ['#86163a', '#25040f'], emblem: 'crown', glow: '#ffc44d', label: '#4f3206', plate: '#efe2c4', h: ['#7a4d10', '#ffe08a'] },
+  { name: '오로라 파스텔', frame: ['#ffe3f1', '#cdbdff'], art: ['#e0609f', '#4f7fd6'], emblem: 'heart', glow: '#ff8fc0', label: '#734463', plate: '#f1e4ec', h: ['#ffb8e0', '#9ee8ff'] },
+  { name: '프리즘', frame: ['#454b5e', '#14161e'], art: ['#11b9ab', '#5d1a92'], emblem: 'gem', glow: '#9ef0ff', label: '#e4f6ff', plate: '#dfe6ea', h: ['#11b9ab', '#c78bff'] },
+  { name: '선셋 링', frame: ['#ffe0c2', '#ff8a5c'], art: ['#ff9a5a', '#6a1b4d'], emblem: 'sun', glow: '#ffd27a', label: '#6b2a14', plate: '#f5e6d8', h: ['#ff6a3d', '#ffd36b'] },
+  { name: '캔디 아가일', frame: ['#ffd6ec', '#ff8fc8'], art: ['#ff7eb6', '#7b2cbf'], emblem: 'candy', glow: '#ffb3d9', label: '#6e1f4c', plate: '#f8e6ef', h: ['#ff6fae', '#7fe7ff'] },
+  { name: '오션 웨이브', frame: ['#d4f3ff', '#3aa0d8'], art: ['#2ec4e6', '#06325e'], emblem: 'drop', glow: '#9ff0ff', label: '#0f3d5c', plate: '#e3f1f6', h: ['#1fa2ff', '#a0fff0'] },
+  { name: '허니 헥사', frame: ['#fff2b8', '#e0a526'], art: ['#ffc93c', '#7a3e00'], emblem: 'flower', glow: '#fff1a8', label: '#5c3a00', plate: '#f5ecd2', h: ['#ffb300', '#fff4b0'] },
+  { name: '컨페티 파티', frame: ['#ffffff', '#d9d4ff'], art: ['#5b5bd6', '#1d1347'], emblem: 'gift', glow: '#ffe08a', label: '#33296b', plate: '#ece8f7', h: ['#ff5fa2', '#ffe14d'] },
+  { name: '선버스트', frame: ['#fff6d5', '#ffb347'], art: ['#ff7b00', '#5c1300'], emblem: 'sparkle', glow: '#fff0b0', label: '#5a2600', plate: '#f6ead4', h: ['#ffd000', '#ff4f9a'] },
+  { name: '네온 사이버', frame: ['#1c1f2e', '#05060c'], art: ['#0d1b3d', '#000000'], emblem: 'bolt', glow: '#00f0ff', label: '#7ff6ff', plate: '#d8e4ea', h: ['#00e5ff', '#ff2bd6'] },
+  { name: '실버 크롬', frame: ['#f4f6fa', '#8a93a6'], art: ['#5c6b85', '#141a26'], emblem: 'diamond', glow: '#e8f4ff', label: '#2b3240', plate: '#e6e9ee', h: ['#5e6675', '#ffffff'] },
+  { name: '로즈 골드', frame: ['#ffe1d6', '#c27a6a'], art: ['#b5566e', '#3a0f1e'], emblem: 'bow', glow: '#ffc9c0', label: '#5c2a2a', plate: '#f4e4df', h: ['#9a4f4a', '#ffd9cf'] },
+  { name: '버블 도트', frame: ['#e8fff6', '#7de0c4'], art: ['#38d9a9', '#0b4a5c'], emblem: 'note', glow: '#c8fff0', label: '#11463f', plate: '#e2f3ee', h: ['#7affd4', '#ff9de2'] },
+  { name: '화이트 마블', frame: ['#fafafa', '#cfcac2'], art: ['#3a3a3a', '#0b0b0b'], emblem: 'leaf', glow: '#ffe2a0', label: '#3b342a', plate: '#efebe4', h: ['#f2efe9', '#bfb6a8'] },
+  { name: '플레임', frame: ['#ffd2a6', '#c2341b'], art: ['#ff5a1f', '#2a0300'], emblem: 'flame', glow: '#ffcf6b', label: '#4a0d00', plate: '#f5e3d6', h: ['#ff2a00', '#ffd23f'] },
+  { name: '스노우 보케', frame: ['#eef3ff', '#9fb4e8'], art: ['#3b5aa8', '#0b1433'], emblem: 'bell', glow: '#fff1c4', label: '#1f2f5c', plate: '#e7ebf5', h: ['#c9dcff', '#ffe9a8'] },
+  { name: '레트로 쉐브론', frame: ['#fff0d4', '#e86a92'], art: ['#f9a03f', '#3d1f5c'], emblem: 'rocket', glow: '#ffe28a', label: '#4b1e3e', plate: '#f5e9de', h: ['#f94144', '#43aa8b'] },
+  { name: '소용돌이', frame: ['#f0e6ff', '#8f5cff'], art: ['#9d4edd', '#10002b'], emblem: 'butterfly', glow: '#f3c4ff', label: '#3c096c', plate: '#ece4f5', h: ['#c77dff', '#48cae4'] },
+  { name: '네뷸라', frame: ['#2a1640', '#0a0414'], art: ['#3a0f5c', '#020008'], emblem: 'planet', glow: '#ffb3f0', label: '#f3d9ff', plate: '#e3dcec', h: ['#ff4fd8', '#3a86ff'] },
+  { name: '크리스탈 샤드', frame: ['#e8fff4', '#6fc2a2'], art: ['#2bb673', '#04301f'], emblem: 'clover', glow: '#d7ffe9', label: '#0f4030', plate: '#e2f2ea', h: ['#5cffb0', '#c0f0ff'] },
+  { name: '플라즈마', frame: ['#e4e8ff', '#4b5cff'], art: ['#3046ff', '#05082e'], emblem: 'cloud', glow: '#c7ceff', label: '#1a237e', plate: '#e3e5f5', h: ['#2b2bff', '#ff7af6'] },
 ];
 
 // =====================================================================
@@ -249,7 +276,7 @@ const STORAGE_KEY = 'pair-pack-state-v1:' + location.pathname;
 const NAMES_KEY = 'pair-pack-names-v1:' + location.pathname;
 
 function createState(names) {
-  return { v: 1, names: names.slice(), order: shuffled(names), drawn: {} };
+  return { v: 1, names: names.slice(), order: shuffled(names), drawn: {}, types: shuffled([...CARD_TYPES.keys()]) };
 }
 
 function isValidState(s) {
@@ -327,6 +354,135 @@ const drawnCount = () => state ? state.names.filter(n => state.drawn[n]).length 
 // =====================================================================
 function rr(g, x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
 
+// 추가 문양: (g, 중심x, 중심y, 크기, X(비율), Y(비율)) 로 그린다. 채우기 색은 호출 쪽에서 정해 둔다
+function poly(g, X, Y, pts) { pts.forEach(([x, y], i) => i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y))); g.closePath(); }
+function detail(g, s, w = 0.035) { g.shadowBlur = 0; g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineWidth = s * w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); }
+const EMBLEMS = {
+  sun(g, cx, cy, s, X, Y) {
+    g.arc(cx, cy, s * 0.46, 0, Math.PI * 2); g.fill();
+    g.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6, w = 0.13;
+      g.moveTo(cx + Math.cos(a - w) * s * 0.6, cy + Math.sin(a - w) * s * 0.6);
+      g.lineTo(cx + Math.cos(a) * s * (i % 2 ? 0.88 : 1.02), cy + Math.sin(a) * s * (i % 2 ? 0.88 : 1.02));
+      g.lineTo(cx + Math.cos(a + w) * s * 0.6, cy + Math.sin(a + w) * s * 0.6);
+    }
+    g.fill();
+  },
+  candy(g, cx, cy, s, X, Y) {
+    g.arc(X(0), Y(-0.25), s * 0.62, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.rect(X(-0.07), Y(0.3), s * 0.14, s * 0.7); g.fill();
+    detail(g, s, 0.06);
+    for (let a = 0; a < Math.PI * 6; a += 0.1) { const r = s * 0.55 * a / (Math.PI * 6); const x = X(0) + Math.cos(a) * r, y = Y(-0.25) + Math.sin(a) * r; a ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  },
+  drop(g, cx, cy, s, X, Y) {
+    g.moveTo(X(0), Y(-1)); g.quadraticCurveTo(X(0.8), Y(0.05), X(0.7), Y(0.35));
+    g.arc(X(0), Y(0.35), s * 0.7, 0, Math.PI); g.quadraticCurveTo(X(-0.8), Y(0.05), X(0), Y(-1)); g.fill();
+    detail(g, s, 0.07); g.arc(X(-0.28), Y(0.35), s * 0.3, Math.PI * 0.9, Math.PI * 1.35); g.stroke();
+  },
+  flower(g, cx, cy, s, X, Y) {
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; g.moveTo(cx, cy); g.ellipse(cx + Math.cos(a) * s * 0.5, cy + Math.sin(a) * s * 0.5, s * 0.46, s * 0.26, a, 0, Math.PI * 2); }
+    g.fill();
+    detail(g, s, 0.05); g.arc(cx, cy, s * 0.2, 0, Math.PI * 2); g.stroke();
+  },
+  gift(g, cx, cy, s, X, Y) {
+    g.rect(X(-0.78), Y(-0.15), s * 1.56, s * 1.0); g.rect(X(-0.9), Y(-0.42), s * 1.8, s * 0.3);
+    g.moveTo(X(0), Y(-0.42)); g.ellipse(X(-0.3), Y(-0.6), s * 0.32, s * 0.18, -0.4, 0, Math.PI * 2);
+    g.moveTo(X(0), Y(-0.42)); g.ellipse(X(0.3), Y(-0.6), s * 0.32, s * 0.18, 0.4, 0, Math.PI * 2);
+    g.fill();
+    detail(g, s, 0.07); g.moveTo(X(0), Y(-0.42)); g.lineTo(X(0), Y(0.85)); g.stroke();
+  },
+  sparkle(g, cx, cy, s, X, Y) {
+    const star = (x, y, r) => { g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); };
+    star(X(-0.12), Y(0.1), s * 0.9); star(X(0.62), Y(-0.62), s * 0.34); star(X(0.6), Y(0.62), s * 0.2);
+    g.fill();
+  },
+  bolt(g, cx, cy, s, X, Y) { poly(g, X, Y, [[0.22, -1], [-0.55, 0.15], [-0.05, 0.15], [-0.22, 1], [0.6, -0.25], [0.08, -0.25], [0.38, -1]]); g.fill(); },
+  diamond(g, cx, cy, s, X, Y) {
+    poly(g, X, Y, [[0, -1], [0.62, 0], [0, 1], [-0.62, 0]]); g.fill();
+    detail(g, s); g.moveTo(X(-0.62), Y(0)); g.lineTo(X(0.62), Y(0)); g.moveTo(X(0), Y(-1)); g.lineTo(X(-0.22), Y(0)); g.lineTo(X(0), Y(1)); g.lineTo(X(0.22), Y(0)); g.closePath(); g.stroke();
+  },
+  bow(g, cx, cy, s, X, Y) {
+    for (const d of [-1, 1]) {
+      g.moveTo(X(0), Y(0));
+      g.bezierCurveTo(X(0.4 * d), Y(-0.9), X(1.1 * d), Y(-0.55), X(0.92 * d), Y(0));
+      g.bezierCurveTo(X(1.1 * d), Y(0.5), X(0.4 * d), Y(0.55), X(0), Y(0));
+      g.moveTo(X(0.08 * d), Y(0.1)); g.lineTo(X(0.55 * d), Y(0.98)); g.lineTo(X(0.3 * d), Y(0.88)); g.lineTo(X(0.02 * d), Y(0.18));
+    }
+    g.fill();
+    g.beginPath(); g.arc(cx, cy, s * 0.2, 0, Math.PI * 2); g.fill();
+  },
+  note(g, cx, cy, s, X, Y) {
+    g.ellipse(X(-0.45), Y(0.62), s * 0.3, s * 0.22, -0.4, 0, Math.PI * 2);
+    g.moveTo(X(0.75), Y(0.45)); g.ellipse(X(0.48), Y(0.45), s * 0.3, s * 0.22, -0.4, 0, Math.PI * 2);
+    g.rect(X(-0.2), Y(-0.7), s * 0.1, s * 1.3); g.rect(X(0.73), Y(-0.88), s * 0.1, s * 1.3);
+    g.fill();
+    g.beginPath(); poly(g, X, Y, [[-0.2, -0.7], [0.83, -0.88], [0.83, -0.62], [-0.2, -0.44]]); g.fill();
+  },
+  leaf(g, cx, cy, s, X, Y) {
+    g.moveTo(X(-0.8), Y(0.8)); g.bezierCurveTo(X(-0.95), Y(-0.45), X(0.2), Y(-1.0), X(0.88), Y(-0.88));
+    g.bezierCurveTo(X(0.92), Y(0.1), X(-0.1), Y(0.92), X(-0.8), Y(0.8)); g.fill();
+    detail(g, s, 0.045); g.moveTo(X(-0.8), Y(0.8)); g.quadraticCurveTo(X(0.05), Y(0.05), X(0.7), Y(-0.7));
+    for (const t of [0.25, 0.45, 0.65]) { const x = -0.8 + t * 1.5, y = 0.8 - t * 1.5; g.moveTo(X(x), Y(y)); g.lineTo(X(x + 0.28), Y(y + 0.08)); g.moveTo(X(x), Y(y)); g.lineTo(X(x - 0.06), Y(y - 0.28)); }
+    g.stroke();
+  },
+  flame(g, cx, cy, s, X, Y) {
+    const f = (k, oy) => {
+      g.moveTo(X(0), Y(-1 * k + oy));
+      g.bezierCurveTo(X(0.3 * k), Y(-0.5 * k + oy), X(0.8 * k), Y(-0.2 * k + oy), X(0.7 * k), Y(0.35 * k + oy));
+      g.arc(X(0), Y(0.35 * k + oy), s * 0.7 * k, 0, Math.PI);
+      g.bezierCurveTo(X(-0.8 * k), Y(-0.1 * k + oy), X(-0.35 * k), Y(-0.3 * k + oy), X(-0.25 * k), Y(-0.68 * k + oy));
+      g.bezierCurveTo(X(-0.1 * k), Y(-0.45 * k + oy), X(-0.02 * k), Y(-0.75 * k + oy), X(0), Y(-1 * k + oy));
+    };
+    f(1, 0); g.fill();
+    g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.55)'; g.beginPath(); f(0.5, 0.4); g.fill();
+  },
+  bell(g, cx, cy, s, X, Y) {
+    g.moveTo(X(-0.75), Y(0.55)); g.bezierCurveTo(X(-0.6), Y(0.1), X(-0.72), Y(-0.78), X(0), Y(-0.8));
+    g.bezierCurveTo(X(0.72), Y(-0.78), X(0.6), Y(0.1), X(0.75), Y(0.55)); g.closePath();
+    g.rect(X(-0.88), Y(0.5), s * 1.76, s * 0.18);
+    g.moveTo(X(0.16), Y(0.8)); g.arc(X(0), Y(0.8), s * 0.16, 0, Math.PI * 2);
+    g.fill();
+    detail(g, s, 0.06); g.arc(X(0), Y(-0.9), s * 0.12, 0, Math.PI * 2); g.stroke();
+  },
+  rocket(g, cx, cy, s, X, Y) {
+    g.moveTo(X(0), Y(-1)); g.bezierCurveTo(X(0.48), Y(-0.6), X(0.42), Y(0.3), X(0.3), Y(0.55)); g.lineTo(X(-0.3), Y(0.55));
+    g.bezierCurveTo(X(-0.42), Y(0.3), X(-0.48), Y(-0.6), X(0), Y(-1));
+    poly(g, X, Y, [[0.32, 0.1], [0.68, 0.72], [0.3, 0.55]]); poly(g, X, Y, [[-0.32, 0.1], [-0.68, 0.72], [-0.3, 0.55]]);
+    poly(g, X, Y, [[-0.18, 0.6], [0, 1.0], [0.18, 0.6]]);
+    g.fill();
+    detail(g, s, 0.06); g.arc(X(0), Y(-0.25), s * 0.17, 0, Math.PI * 2); g.stroke();
+  },
+  butterfly(g, cx, cy, s, X, Y) {
+    for (const d of [-1, 1]) {
+      g.moveTo(X(0), Y(-0.1)); g.ellipse(X(0.5 * d), Y(-0.32), s * 0.5, s * 0.4, 0.5 * d, 0, Math.PI * 2);
+      g.moveTo(X(0), Y(0.2)); g.ellipse(X(0.36 * d), Y(0.42), s * 0.34, s * 0.28, -0.4 * d, 0, Math.PI * 2);
+    }
+    g.fill();
+    g.beginPath(); g.ellipse(cx, cy, s * 0.08, s * 0.58, 0, 0, Math.PI * 2); g.fill();
+    detail(g, s, 0.04); g.moveTo(X(-0.03), Y(-0.55)); g.quadraticCurveTo(X(-0.2), Y(-0.95), X(-0.4), Y(-0.98)); g.moveTo(X(0.03), Y(-0.55)); g.quadraticCurveTo(X(0.2), Y(-0.95), X(0.4), Y(-0.98)); g.stroke();
+  },
+  planet(g, cx, cy, s, X, Y) {
+    const ring = (a0, a1) => { g.beginPath(); g.lineWidth = s * 0.1; g.ellipse(cx, cy, s * 1.0, s * 0.3, -0.35, a0, a1); g.stroke(); };
+    ring(Math.PI, Math.PI * 2);
+    g.beginPath(); g.arc(cx, cy, s * 0.55, 0, Math.PI * 2); g.fill();
+    ring(0, Math.PI);
+  },
+  clover(g, cx, cy, s, X, Y) {
+    for (const [x, y] of [[0, -0.42], [0.42, 0], [0, 0.42], [-0.42, 0]]) { g.moveTo(X(x) + s * 0.4, Y(y)); g.arc(X(x), Y(y), s * 0.4, 0, Math.PI * 2); }
+    g.fill();
+    g.beginPath(); g.lineWidth = s * 0.1; g.lineCap = 'round'; g.moveTo(X(0.1), Y(0.3)); g.quadraticCurveTo(X(0.3), Y(0.8), X(0.65), Y(0.98)); g.stroke();
+  },
+  cloud(g, cx, cy, s, X, Y) {
+    for (const [x, y, r] of [[-0.5, 0.15, 0.42], [-0.05, -0.18, 0.56], [0.5, 0.08, 0.44]]) { g.moveTo(X(x) + r * s, Y(y)); g.arc(X(x), Y(y), r * s, 0, Math.PI * 2); }
+    g.rect(X(-0.5), Y(0.1), s * 1.0, s * 0.47);
+    g.moveTo(X(-0.5), Y(0.57)); g.arc(X(-0.5), Y(0.15), s * 0.42, Math.PI / 2, Math.PI * 1.5);
+    g.fill();
+    g.beginPath(); poly(g, X, Y, [[0.05, 0.62], [-0.2, 1.0], [0.05, 0.92], [-0.1, 1.25], [0.28, 0.82], [0.05, 0.88], [0.22, 0.62]]); g.fill();
+  },
+};
+
 function drawEmblem(g, kind, cx, cy, s, c0, c1) {
   const grd = g.createLinearGradient(cx - s, cy - s, cx + s, cy + s);
   grd.addColorStop(0, c0); grd.addColorStop(1, c1);
@@ -372,6 +528,8 @@ function drawEmblem(g, kind, cx, cy, s, c0, c1) {
     g.beginPath();
     for (const [x, y] of [[-1, -0.35], [0, -0.75], [1, -0.35]]) { g.moveTo(cx + x * s + s * 0.13, cy + y * s); g.arc(cx + x * s, cy + y * s, s * 0.13, 0, Math.PI * 2); }
     g.fill();
+  } else if (EMBLEMS[kind]) {
+    EMBLEMS[kind](g, cx, cy, s, cx2 => cx + cx2 * s, cy2 => cy + cy2 * s);
   } else if (kind === 'gem') {
     const p = [[-0.95, -0.3], [-0.5, -0.8], [0.5, -0.8], [0.95, -0.3], [0, 0.95]];
     p.forEach(([x, y], i) => i ? g.lineTo(cx + x * s, cy + y * s) : g.moveTo(cx + x * s, cy + y * s));
@@ -1030,7 +1188,7 @@ async function createGfx(stage) {
   });
 
   const frontVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
-  const frontFS = `uniform sampler2D uMap; uniform float uTime; uniform vec2 uTilt; uniform int uType; uniform float uSweep; uniform float uAlpha;
+  const frontFS = `uniform sampler2D uMap; uniform float uTime; uniform vec2 uTilt; uniform int uType; uniform float uSweep; uniform float uAlpha; uniform vec3 uC1; uniform vec3 uC2;
     varying vec2 vUv; ${NOISE}
     float box(vec2 p, vec2 a, vec2 b){ vec2 s = step(a, p) * step(p, b); return s.x * s.y; }
     vec2 voro(vec2 p){
@@ -1080,11 +1238,130 @@ async function createGfx(stage) {
         holo = mix(holo, rainbow(n * 1.5 + a + uv.y * 0.3), 0.45);
         holo += pow(max(0.0, sin(uv.y * 14.0 + n * 6.0 - a * 5.0)), 12.0) * 0.6;
         m = max(art * 0.45, frame * 0.8);
-      } else {
+      } else if (uType == 5) {
         vec2 q = uv * vec2(7.0, 9.8); q.x += floor(q.y) * 0.5;
         vec2 cell = floor(q); float hs = hash2(cell);
         vec2 f = fract(q) - 0.5; float facet = step(0.0, f.x + f.y) * 0.3;
         holo = rainbow(hs * 0.7 + a * 1.8 + uv.x * 0.3 + facet) * (0.55 + 0.6 * pow(abs(sin(a * 9.0 + hs * 20.0)), 3.0));
+        m = max(art * 0.8, frame * 0.9);
+      } else if (uType == 6) {
+        // 동심원 물결
+        vec2 c = (uv - vec2(0.5, 0.62)) * vec2(1.0, 1.4); float r = length(c);
+        holo = rainbow(r * 5.0 - a * 1.5) * (0.55 + 0.6 * pow(abs(sin(r * 80.0 - a * 20.0)), 3.0)) + mix(uC1, uC2, r) * 0.2;
+        m = max(art * 0.75, frame * 0.9);
+      } else if (uType == 7) {
+        // 마름모 격자
+        vec2 q = uv * vec2(10.0, 14.0); vec2 rq = vec2(q.x + q.y, q.x - q.y) * 0.5;
+        vec2 d = abs(fract(rq) - 0.5); float id = hash2(floor(rq));
+        holo = mix(uC1, uC2, step(0.5, id)) * (0.6 + 0.5 * sin(a * 8.0 + id * 12.0)) + rainbow(id + a * 1.2) * 0.35 + smoothstep(0.05, 0.0, 0.5 - max(d.x, d.y)) * 1.1;
+        m = max(art * 0.75, frame * 0.9);
+      } else if (uType == 8) {
+        // 물결 빛무늬
+        vec2 p = uv * 6.0; float n = fbm(vec3(p * 0.5, uTime * 0.15));
+        float l = abs(sin((p.x + n * 3.0) * 2.5 + a * 4.0) * sin((p.y + n * 2.5) * 2.5 - a * 3.0));
+        holo = mix(uC1, uC2, n) * 0.7 + rainbow(n * 2.0 + a) * 0.25 + smoothstep(0.12, 0.0, l) * 1.2;
+        m = max(art * 0.7, frame * 0.9);
+      } else if (uType == 9) {
+        // 벌집 육각형
+        vec2 p = uv * vec2(9.0, 12.6); vec2 rr = vec2(1.0, 1.732); vec2 hh = rr * 0.5;
+        vec2 ga = mod(p, rr) - hh; vec2 gb = mod(p - hh, rr) - hh; vec2 gv = dot(ga, ga) < dot(gb, gb) ? ga : gb;
+        float hd = max(abs(gv.x), dot(abs(gv), vec2(0.5, 0.866))); float id = hash2(floor((p - gv) * 2.0));
+        holo = mix(uC1, uC2, id) * (0.45 + 0.5 * pow(abs(sin(a * 7.0 + id * 20.0)), 2.0)) + rainbow(id * 0.6 + a) * 0.3 + smoothstep(0.05, 0.0, 0.5 - hd) * 0.6;
+        m = max(art * 0.6, frame * 0.7);
+      } else if (uType == 10) {
+        // 색종이 조각
+        vec2 g = uv * vec2(22.0, 30.8); vec2 gi = floor(g); float hs = hash2(gi); vec2 f = fract(g) - 0.5;
+        float an = hs * 6.28 + a * 3.0; vec2 fr = mat2(cos(an), -sin(an), sin(an), cos(an)) * f;
+        float piece = step(abs(fr.x), 0.33) * step(abs(fr.y), 0.12) * step(0.4, hs);
+        holo = rainbow(hs * 3.0 + a) * piece * (1.0 + 0.9 * pow(max(0.0, sin(uTime * 2.0 + hs * 30.0 + a * 10.0)), 8.0)) + mix(uC1, uC2, uv.y) * 0.25;
+        m = max(art * 0.85, frame * 0.9);
+      } else if (uType == 11) {
+        // 방사형 햇살
+        vec2 c = uv - vec2(0.5, 0.65); float an = atan(c.y, c.x);
+        holo = rainbow(an / 6.283 * 2.0 + a) * (0.35 + 0.8 * pow(abs(sin(an * 16.0 + a * 6.0)), 6.0)) + mix(uC1, uC2, length(c)) * 0.3;
+        m = max(art * 0.75, frame * 0.9);
+      } else if (uType == 12) {
+        // 네온 격자와 주사선, 가끔 글리치
+        float band = floor(uv.y * 18.0); float tk = floor(uTime * 3.0);
+        float sh = (hash2(vec2(band, tk)) - 0.5) * 0.05 * step(0.85, hash2(vec2(band, tk + 1.0)));
+        float x = uv.x + sh;
+        vec3 neon = mix(uC1, uC2, 0.5 + 0.5 * sin(x * 10.0 + a * 8.0));
+        vec2 gq = abs(fract(vec2(x, uv.y) * vec2(10.0, 14.0)) - 0.5);
+        holo = neon * (0.5 + 0.4 * step(0.5, fract(uv.y * 140.0))) + smoothstep(0.46, 0.5, max(gq.x, gq.y)) * (neon * 0.8 + 0.6);
+        m = max(art * 0.9, frame);
+      } else if (uType == 13) {
+        // 크롬 금속 띠
+        float band = 0.5 + 0.5 * sin(uv.y * 7.0 + uv.x * 3.0 + a * 9.0 + fbm(vec3(uv * 3.0, 1.0)) * 2.0);
+        holo = mix(uC1, uC2, pow(band, 2.0)) + pow(band, 30.0) * 0.9 + rainbow(uv.x + a) * 0.12;
+        base = mix(base, base * (0.55 + holo * 0.8), frame);
+        m = max(art * 0.55, frame * 0.8);
+      } else if (uType == 14) {
+        // 헤어라인 로즈골드
+        float br = hash2(vec2(floor(uv.y * 420.0), 3.0));
+        float band = 0.5 + 0.5 * sin(uv.x * 5.0 - a * 8.0 + br * 0.7);
+        holo = mix(uC1, uC2, band) * (0.85 + 0.3 * br) + pow(band, 24.0) * 0.8;
+        base = mix(base, base * (0.6 + holo * 0.7), frame);
+        m = max(art * 0.55, frame * 0.8);
+      } else if (uType == 15) {
+        // 하프톤 물방울 점
+        vec2 g = uv * vec2(26.0, 36.4); g.x += step(1.0, mod(floor(g.y), 2.0)) * 0.5;
+        vec2 f = fract(g) - 0.5; float n = fbm(vec3(uv * 3.0, a * 0.6 + uTime * 0.05));
+        float rad = 0.12 + 0.32 * n; float dt = smoothstep(rad, rad - 0.06, length(f));
+        holo = mix(uC1, uC2, n) * dt * 1.1 + rainbow(n * 2.0 + a + uv.y * 0.4) * dt * 0.4 + uC1 * 0.15;
+        m = max(art * 0.8, frame * 0.9);
+      } else if (uType == 16) {
+        // 대리석 결과 금빛 핏줄
+        vec2 p = uv * 3.0; float w = fbm(vec3(p + fbm(vec3(p * 1.5, 2.0)) * 1.6, 0.5));
+        float vein = smoothstep(0.09, 0.0, abs(sin(w * 12.0 + a * 2.0)));
+        holo = mix(uC2, uC1, w) * 0.75 + vein * vec3(1.35, 1.1, 0.55) + rainbow(w * 2.0 + a) * 0.15;
+        m = max(art * 0.7, frame * 0.9);
+      } else if (uType == 17) {
+        // 아래에서 타오르는 불꽃
+        vec2 p = vec2(uv.x * 4.0, uv.y * 3.0 - uTime * 0.6); float n = fbm(vec3(p, uTime * 0.3));
+        float f = smoothstep(0.2, 0.9, n + (1.0 - uv.y) * 0.55 - 0.3);
+        holo = mix(uC1, uC2, f) * f * 1.3 + rainbow(n + a) * 0.12 + pow(f, 6.0) * 0.6;
+        m = max(art * 0.8, frame * 0.9);
+      } else if (uType == 18) {
+        // 내리는 보케 눈송이
+        holo = uC1 * 0.2;
+        for (int k = 0; k < 16; k++) {
+          float i = float(k);
+          vec2 c = vec2(hash2(vec2(i, 1.0)), fract(hash2(vec2(i, 2.0)) - uTime * 0.02 * (0.5 + hash2(vec2(i, 3.0)))));
+          float r = 0.04 + 0.08 * hash2(vec2(i, 4.0));
+          holo += mix(uC1, uC2, hash2(vec2(i, 5.0))) * smoothstep(r, r * 0.6, length((uv - c + vec2(a * 0.05, 0.0)) * vec2(1.0, 1.4))) * 0.7;
+        }
+        holo += rainbow(uv.y + a) * 0.15;
+        m = max(art * 0.8, frame * 0.9);
+      } else if (uType == 19) {
+        // 레트로 지그재그 줄무늬
+        float z = abs(fract(uv.x * 8.0) - 0.5); float v = uv.y * 10.0 + z * 2.0 - a * 3.0;
+        holo = mix(mix(uC1, uC2, fract(floor(v) * 0.37)), rainbow(floor(v) * 0.13 + a), 0.4) * (0.55 + 0.5 * step(0.5, fract(v)));
+        m = max(art * 0.7, frame * 0.9);
+      } else if (uType == 20) {
+        // 소용돌이
+        vec2 c = (uv - vec2(0.5, 0.62)) * vec2(1.0, 1.4); float r = length(c), an = atan(c.y, c.x);
+        float sp = an / 6.283 + log(r + 0.001) * 1.2 - uTime * 0.05 + a;
+        holo = mix(uC1, uC2, fract(sp)) * 0.5 + rainbow(sp * 2.0) * (0.35 + 0.6 * pow(abs(sin(sp * 31.4)), 4.0));
+        m = max(art * 0.75, frame * 0.9);
+      } else if (uType == 21) {
+        // 성운과 별
+        float n1 = fbm(vec3(uv * 2.5, uTime * 0.04)), n2 = fbm(vec3(uv * 5.0 + 3.0, uTime * 0.06));
+        holo = mix(uC1, uC2, n1) * n2 * 1.5 + rainbow(n1 * 1.5 + a) * 0.2;
+        vec2 g = uv * vec2(60.0, 84.0); float hs = hash2(floor(g));
+        holo += step(0.93, hs) * smoothstep(0.3, 0.0, length(fract(g) - 0.5)) * (1.0 + 0.9 * sin(uTime * 3.0 + hs * 50.0 + a * 20.0));
+        m = max(art * 0.85, frame);
+      } else if (uType == 22) {
+        // 깨진 크리스탈 조각
+        vec2 p = uv * vec2(6.0, 8.4); vec2 ip = floor(p), fp = fract(p); float tri = step(fp.x, fp.y);
+        float id = hash2(ip + tri * 7.3); float fl = 0.5 + 0.5 * sin(id * 30.0 + a * 10.0);
+        holo = mix(uC1, uC2, id) * (0.3 + 0.8 * pow(fl, 3.0)) + rainbow(id * 1.3 + a * 1.2) * 0.3;
+        float e = min(min(fp.x, fp.y), min(1.0 - fp.x, 1.0 - fp.y)); float de = abs(fp.x - fp.y) * 0.7;
+        holo += smoothstep(0.025, 0.0, min(e, de)) * 1.0;
+        m = max(art * 0.8, frame * 0.9);
+      } else {
+        // 플라즈마 번개 결
+        float n = fbm(vec3(uv * 3.0, uTime * 0.1)); float r = 1.0 - abs(sin(n * 10.0 + a * 4.0));
+        holo = mix(uC1, uC2, n) * 0.5 + pow(r, 10.0) * (uC2 * 0.6 + 0.9) + rainbow(n + a) * 0.15;
         m = max(art * 0.8, frame * 0.9);
       }
       vec3 h = clamp(holo, 0.0, 1.0);
@@ -1098,7 +1375,8 @@ async function createGfx(stage) {
       float sw = exp(-pow((uv.x * 0.7 + uv.y - uSweep) * 6.0, 2.0));
       col += sw * vec3(1.0, 0.96, 0.9) * 0.75;
       float sheen = exp(-pow((uv.x - 0.5 - uTilt.x * 1.3) * 2.6, 2.0)) * exp(-pow((uv.y - 0.5 + uTilt.y * 1.3) * 1.8, 2.0));
-      col += sheen * 0.16 * (1.0 - plate * 0.6);
+      // 밝은 문양 위에서는 광택을 빼서 하얗게 번지지 않게 한다
+      col += sheen * 0.16 * (1.0 - plate * 0.6) * (1.0 - smoothstep(0.55, 0.9, lum));
       gl_FragColor = vec4(col, uAlpha);
     }`;
 
@@ -1109,7 +1387,7 @@ async function createGfx(stage) {
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
     const frontMat = new THREE.ShaderMaterial({
       transparent: true,
-      uniforms: { uMap: { value: tex }, uTime: U.time, uTilt: { value: new V2() }, uType: { value: typeIdx }, uSweep: { value: -1 }, uAlpha: { value: 1 } },
+      uniforms: { uMap: { value: tex }, uTime: U.time, uTilt: { value: new V2() }, uType: { value: typeIdx }, uSweep: { value: -1 }, uAlpha: { value: 1 }, uC1: { value: new THREE.Color(CARD_TYPES[typeIdx].h[0]) }, uC2: { value: new THREE.Color(CARD_TYPES[typeIdx].h[1]) } },
       vertexShader: frontVS, fragmentShader: frontFS,
     });
     const g = new THREE.Group();
@@ -1242,11 +1520,20 @@ async function createGfx(stage) {
     const dx = e.clientX - lastX;
     lastX = e.clientX;
     // 오른쪽으로 끌 때만 뜯긴다
-    if (dx > 0) advanceTear(dx / Math.max(320, window.innerWidth * 0.42));
+    if (dx > 0) advanceTear(dx / tearDragPx());
   });
   const endDrag = () => { dragging = false; };
   canvasEl.addEventListener('pointerup', endDrag);
   canvasEl.addEventListener('pointercancel', endDrag);
+
+  // 화면에 보이는 팩 폭만큼 끌면 다 뜯기도록 픽셀 거리를 잰다
+  const _ta = new V3(), _tb = new V3();
+  function tearDragPx() {
+    _ta.set(-PW / 2, YT, 0); _tb.set(PW / 2, YT, 0);
+    pack.localToWorld(_ta).project(camera); pack.localToWorld(_tb).project(camera);
+    const w = Math.abs(_tb.x - _ta.x) * 0.5 * canvasEl.clientWidth;
+    return Math.max(60, w * 0.85);
+  }
 
   function advanceTear(dp) {
     if (!tearActive || dp <= 0) return;
@@ -1552,7 +1839,18 @@ async function createGfx(stage) {
     composer.render(dt);
   });
 
-  return { setPackName, open, waitTear, autoTear, drawOut, waitFlip, flip, dismiss, dropInPack, finale, shuffleIntro, hidePack, resetPack, isLost: () => lost };
+  // 확인용: 주소 끝에 #card=번호 를 붙이면 그 종류의 카드 앞면을 바로 띄운다
+  function previewCard(i) {
+    disposeCard();
+    hidePack();
+    card = buildCard('이예림', i, i + 1, CARD_TYPES.length);
+    scene.add(card);
+    card.position.set(0, 0.15, 3.0);
+    spinY = 0;
+    cardFloat = true;
+  }
+
+  return { previewCard, setPackName, open, waitTear, autoTear, drawOut, waitFlip, flip, dismiss, dropInPack, finale, shuffleIntro, hidePack, resetPack, isLost: () => lost };
 }
 
 // =====================================================================
@@ -1608,8 +1906,29 @@ function enterPlay() {
   $('panel').classList.add('show');
   picked = '';
   pickInput.value = '';
+  // 첫 카드는 직접 고르고, 이미 진행 중이면 자동 채우기를 적용한다
+  if (drawnCount() > 0) fillNext();
   updateUI();
 }
+
+// ---------- 자동 채우기 ----------
+const AUTO_KEY = 'pair-pack-autofill-v1:' + location.pathname;
+const autoFill = $('autoFill');
+try { autoFill.checked = localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { /* 무시 */ }
+// 아직 안 뽑은 사람 중 한 명을 무작위로 채운다
+function fillNext() {
+  if (!state || !autoFill.checked) return false;
+  const left = state.names.filter(n => !state.drawn[n]);
+  if (!left.length) return false;
+  picked = left[randomInt(left.length)];
+  pickInput.value = picked;
+  return true;
+}
+autoFill.addEventListener('change', () => {
+  try { localStorage.setItem(AUTO_KEY, autoFill.checked ? '1' : '0'); } catch (e) { /* 무시 */ }
+  // 켤 때 비어 있으면 바로 한 명 채운다
+  if (autoFill.checked && !busy && !picked && fillNext()) updateUI();
+});
 
 // ---------- 이름 검색 드롭다운 ----------
 let picked = '';
@@ -1711,7 +2030,9 @@ async function draw() {
   const giver = picked;
   if (busy || !state || !giver || state.drawn[giver]) return;
   const target = targetOf(giver);
-  const type = randomInt(CARD_TYPES.length);
+  // 카드 종류는 시작할 때 섞어 둔 순서대로 나와서 겹치지 않는다 (종류보다 사람이 많으면 다시 돈다)
+  if (!Array.isArray(state.types) || state.types.length !== CARD_TYPES.length) { state.types = shuffled([...CARD_TYPES.keys()]); saveState(); }
+  const type = state.types[drawnCount() % state.types.length];
   const no = drawnCount() + 1;
   busy = true;
   pickInput.blur();
@@ -1756,6 +2077,11 @@ async function draw() {
     show('fallback', false);
   }
   const allDone = drawnCount() === state.names.length;
+  // 다음 팩이 내려오기 전에 이전 사람 이름을 지운다
+  picked = '';
+  pickInput.value = '';
+  fillNext();
+  try { gfx?.setPackName(picked); } catch (e) { console.error(e); }
   try {
     if (gfx) {
       await gfx.dismiss(!allDone);
@@ -1763,8 +2089,6 @@ async function draw() {
     }
   } catch (e) { console.error(e); }
   if (releaseBusy()) return;
-  picked = '';
-  pickInput.value = '';
   show('panel');
   updateUI();
 }
@@ -1831,6 +2155,16 @@ async function fontsReady() {
     gfx?.hidePack();
     enterSetup();
   }
+  // 카드 미리보기 (확인용)
+  const prev = () => {
+    const m = location.hash.match(/^#card=(\d+)$/);
+    if (!m || !gfx || busy) return;
+    const i = Math.min(CARD_TYPES.length - 1, +m[1]);
+    show('setup', false); show('panel', false);
+    gfx.previewCard(i);
+  };
+  window.addEventListener('hashchange', prev);
+  prev();
 })();
 </script>
 </body>
