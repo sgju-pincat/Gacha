@@ -1994,8 +1994,8 @@ function enterPlay() {
   $('panel').classList.add('show');
   picked = '';
   pickInput.value = '';
-  // 첫 카드는 직접 고르고, 이미 진행 중이면 자동 채우기를 적용한다
-  if (drawnCount() > 0) fillNext();
+  // 자동 채우기가 켜져 있으면 첫 카드부터 한 명을 채운다
+  fillNext();
   updateUI();
 }
 
