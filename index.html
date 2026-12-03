@@ -156,6 +156,7 @@
     <textarea id="namesInput" placeholder="예) 김하늘, 이도윤, 박서연, 최민준" spellcheck="false"></textarea>
     <div id="namesInfo"></div>
     <button class="btn-gold" id="startBtn" disabled>카드팩 준비하기 ✨</button>
+    <button class="btn-ghost hidden" id="resumeBtn" style="margin-top:10px">이어서 하기</button>
   </section>
 
   <section id="panel" class="glass hidden">
@@ -1962,6 +1963,7 @@ namesInput.addEventListener('input', () => { validateNames(); saveNamesText(name
 startBtn.addEventListener('click', async () => {
   const list = validateNames();
   if (!list || busy) return;
+  if (state && drawnCount() > 0 && !confirm('진행 중인 결과가 지워지고 새로 섞어요. 계속할까요?')) return;
   // createState 가 매번 새로 섞으므로 새로 시작할 때마다 다른 원형 순서가 된다
   state = createState(list);
   saveState();
@@ -1972,8 +1974,12 @@ startBtn.addEventListener('click', async () => {
   enterPlay();
 });
 
-function enterSetup() {
-  state = null;
+// keep 이 참이면 진행 중인 상태를 지우지 않고 '이어서 하기' 버튼을 함께 보여준다
+function enterSetup(keep = false) {
+  if (!keep) state = null;
+  const count = drawnCount();
+  show('resumeBtn', !!state);
+  if (state) $('resumeBtn').textContent = count === state.names.length ? `결과 화면으로 (${count}/${state.names.length})` : `이어서 하기 (${count}/${state.names.length}명 완료)`;
   show('panel', false);
   show('banner', false);
   namesInput.value = loadNamesText();
@@ -2176,6 +2182,21 @@ async function draw() {
   updateUI();
 }
 
+// ---------- 이어서 하기 ----------
+$('resumeBtn').addEventListener('click', async () => {
+  if (busy || !state) return;
+  show('setup', false);
+  busy = true;
+  try {
+    if (gfx) {
+      if (drawnCount() === state.names.length) gfx.hidePack();
+      else await gfx.dropInPack();
+    }
+  } catch (e) { console.error(e); }
+  if (releaseBusy()) return;
+  enterPlay();
+});
+
 // ---------- 처음부터 ----------
 
 resetBtn.addEventListener('click', () => {
@@ -2230,14 +2251,9 @@ async function fontsReady() {
     $('nogl').style.display = 'flex';
   }
   if (releaseBusy()) return;
-  if (state) {
-    const done = drawnCount() === state.names.length;
-    if (gfx) { if (done) gfx.hidePack(); else gfx.resetPack(); }
-    enterPlay();
-  } else {
-    gfx?.hidePack();
-    enterSetup();
-  }
+  // 항상 명단 화면부터 보여주고, 진행 중인 게임이 있으면 이어서 하기를 고를 수 있게 한다
+  gfx?.hidePack();
+  enterSetup(!!state);
   // 카드 미리보기 (확인용)
   const prev = () => {
     const b = location.hash.match(/^#back=(.+)$/);
