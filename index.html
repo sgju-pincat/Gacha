@@ -1193,7 +1193,8 @@ async function createGfx(stage) {
     if (!tearActive || !dragging) return;
     const dx = e.clientX - lastX;
     lastX = e.clientX;
-    advanceTear(Math.abs(dx) / Math.max(320, window.innerWidth * 0.42));
+    // 오른쪽으로 끌 때만 뜯긴다
+    if (dx > 0) advanceTear(dx / Math.max(320, window.innerWidth * 0.42));
   });
   const endDrag = () => { dragging = false; };
   canvasEl.addEventListener('pointerup', endDrag);
@@ -1254,10 +1255,12 @@ async function createGfx(stage) {
     disposeCard();
     card = buildCard(name, typeIdx, no, total);
     pack.add(card);
-    card.position.set(0, -0.35, 0);
+    // 카드 아랫변이 팩 아래 접합부보다 위에 오도록 시작 높이를 잡는다
+    const cy0 = -0.05;
+    card.position.set(0, cy0, 0);
     card.rotation.set(0, Math.PI, 0);
     await wait(250);
-    await tween(1100, t => { card.position.y = -0.35 + t * 1.75; }, E.inOut);
+    await tween(1100, t => { card.position.y = cy0 + t * 1.45; }, E.inOut);
     await wait(200);
 
     // 카드를 꺼내 들고 팩은 아래로 떨어진다
