@@ -161,7 +161,6 @@
     </div>
     <div class="row">
       <span id="progress"></span>
-      <button class="btn-ghost" id="shuffleBtn" title="아직 아무도 뽑지 않았을 때만 섞을 수 있어요">🔀 섞기</button>
       <button class="btn-ghost" id="resetBtn">↺ 처음부터</button>
     </div>
   </section>
@@ -1418,10 +1417,79 @@ async function createGfx(stage) {
     }
   }
 
-  async function shufflePack() {
-    if (mode !== 'idle') return;
-    await tween(700, t => { pack.rotation.y = Math.sin(t * Math.PI * 4) * 0.5 * (1 - t); pack.rotation.z = Math.sin(t * Math.PI * 6) * 0.1 * (1 - t); });
-    sparks.emit({ at: pack.position.clone(), count: 120, speed: [1, 3], life: [0.5, 1.2], size: [0.03, 0.08], colors: [0xffffff, 0xffe08a, 0xff9ad5], grav: 1 });
+  // 준비할 때: 여러 팩이 휘몰아치며 섞이다가 한 장으로 모인다
+  let shuffleMats = null;
+  async function shuffleIntro() {
+    resetPack();
+    pack.visible = false;
+    mode = 'drop';
+    if (!shuffleMats) shuffleMats = PACK_VARIANTS.map((_, i) => ({ f: makePackMat(packTex[i].f), b: makePackMat(packTex[i].b) }));
+    const N = 9, R0 = 2.6, S = 0.6;
+    const items = [];
+    for (let i = 0; i < N; i++) {
+      const c = pack.clone();
+      const m = shuffleMats[i % shuffleMats.length];
+      c.traverse(o => { if (o.isMesh) o.material = o.material === packFrontMat ? m.f : m.b; });
+      c.visible = true;
+      c.scale.setScalar(S);
+      const from = new V3(rand(-1, 1), rand(-1, 1), 0).normalize().multiplyScalar(10);
+      from.z = rand(-3, 2);
+      items.push({ c, from, a0: i / N * Math.PI * 2, ph: rand(0, 6.28), sp: rand(0.85, 1.25), last: new V3() });
+      scene.add(c);
+    }
+    // 원 위의 자리: 앞뒤로 지나가며 출렁이게
+    const ring = (it, a, rad) => new V3(Math.sin(a) * rad, Math.sin(a * 2 + it.ph) * 0.55 + 0.1, Math.cos(a) * 1.4);
+    try {
+      // 사방에서 날아 들어와 원을 만든다
+      await tween(650, t => {
+        items.forEach((it, i) => {
+          const k = Math.min(1, Math.max(0, t * 1.4 - i * 0.04));
+          it.c.position.lerpVectors(it.from, ring(it, it.a0, R0), E.out(k));
+          it.c.rotation.set(0, (1 - k) * 3, (1 - k) * 1.5);
+        });
+      });
+      // 슈르르륵: 빙글빙글 돌며 서로 엇갈린다
+      let acc = 0;
+      shake = 0.04;
+      await tween(1700, (t, raw, dt) => {
+        items.forEach(it => {
+          const a = it.a0 + E.inOut(t) * Math.PI * 2 * 1.6 * it.sp;
+          const rad = R0 * (1 - 0.45 * Math.pow(Math.sin(t * Math.PI * 3 + it.ph), 2));
+          it.c.position.copy(ring(it, a, rad));
+          it.c.rotation.set(Math.sin(a + it.ph) * 0.25, a * 1.2, Math.sin(a * 3 + it.ph) * 0.3);
+          it.last.copy(it.c.position);
+        });
+        acc += 1;
+        if (acc % 4 === 0) {
+          const it = items[randomInt(items.length)];
+          sparks.emit({ at: it.c.position.clone(), count: 18, speed: [0.3, 1.4], life: [0.3, 0.8], size: [0.025, 0.06], colors: [0xffffff, 0xffe08a, 0xff9ad5, 0x9ee8ff], grav: 0.5 });
+        }
+      });
+      // 가운데로 모여 한 장이 된다
+      const center = new V3(0, 0.1, 0);
+      await tween(450, t => {
+        items.forEach(it => {
+          it.c.position.lerpVectors(it.last, center, t);
+          const r = it.c.rotation, k = 1 - t * 0.3;
+          r.set(r.x * k, r.y, r.z * k);
+        });
+      }, E.in);
+    } finally {
+      items.forEach(it => scene.remove(it.c));
+    }
+    const v = randomInt(PACK_VARIANTS.length);
+    setVariant(v);
+    tintTo(v);
+    pack.position.set(0, 0.1, 0);
+    pack.rotation.set(0, 0, 0);
+    pack.visible = true;
+    shake = 0.12;
+    flashAt(new V3(0, 0.1, -0.5), 2.4, 350, 0.35);
+    bloomSpike(1.1, 600);
+    sparks.emit({ at: new V3(0, 0.1, 0), count: 260, speed: [1.5, 5], life: [0.5, 1.3], size: [0.03, 0.08], colors: [0xffffff, 0xffe08a, 0xff9ad5, 0x9ee8ff, 0xb38cff], grav: 1.2 });
+    await tween(500, t => { pack.scale.setScalar(S + (1 - S) * E.back(t)); });
+    pack.scale.setScalar(1);
+    mode = 'idle';
   }
 
   function hidePack() { pack.visible = false; mode = 'gone'; }
@@ -1484,14 +1552,14 @@ async function createGfx(stage) {
     composer.render(dt);
   });
 
-  return { setPackName, open, waitTear, autoTear, drawOut, waitFlip, flip, dismiss, dropInPack, finale, shufflePack, hidePack, resetPack, isLost: () => lost };
+  return { setPackName, open, waitTear, autoTear, drawOut, waitFlip, flip, dismiss, dropInPack, finale, shuffleIntro, hidePack, resetPack, isLost: () => lost };
 }
 
 // =====================================================================
 // UI
 // =====================================================================
 const namesInput = $('namesInput'), namesInfo = $('namesInfo'), startBtn = $('startBtn');
-const pickInput = $('pickInput'), pickList = $('pickList'), drawBtn = $('drawBtn'), shuffleBtn = $('shuffleBtn'), resetBtn = $('resetBtn');
+const pickInput = $('pickInput'), pickList = $('pickList'), drawBtn = $('drawBtn'), resetBtn = $('resetBtn');
 
 // ---------- 설정 화면 ----------
 function validateNames() {
@@ -1514,11 +1582,12 @@ namesInput.addEventListener('input', () => { validateNames(); saveNamesText(name
 startBtn.addEventListener('click', async () => {
   const list = validateNames();
   if (!list || busy) return;
+  // createState 가 매번 새로 섞으므로 새로 시작할 때마다 다른 원형 순서가 된다
   state = createState(list);
   saveState();
   show('setup', false);
   busy = true;
-  try { if (gfx) await gfx.dropInPack(); } catch (e) { console.error(e); }
+  try { if (gfx) await gfx.shuffleIntro(); } catch (e) { console.error(e); }
   if (releaseBusy()) return;
   enterPlay();
 });
@@ -1630,7 +1699,6 @@ function updateUI() {
   if (!busy) gfx?.setPackName(packLabel());
   pickInput.disabled = busy || done;
   pickInput.placeholder = done ? '모두 뽑았어요' : '내 이름 검색';
-  shuffleBtn.disabled = busy || count > 0;
   resetBtn.disabled = busy;
   show('banner', done && !busy);
 }
@@ -1701,18 +1769,7 @@ async function draw() {
   updateUI();
 }
 
-// ---------- 섞기 / 처음부터 ----------
-shuffleBtn.addEventListener('click', async () => {
-  if (busy || !state || drawnCount() > 0) return;
-  state.order = shuffled(state.names);
-  saveState();
-  busy = true;
-  updateUI();
-  try { if (gfx) await gfx.shufflePack(); } catch (e) { console.error(e); }
-  if (releaseBusy()) return;
-  toast('새로 섞었어요!');
-  updateUI();
-});
+// ---------- 처음부터 ----------
 
 resetBtn.addEventListener('click', () => {
   if (busy) return;
