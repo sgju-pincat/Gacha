@@ -563,12 +563,16 @@ function drawPack(v, back, tearFrac, who) {
     glow.addColorStop(0, 'rgba(255,255,255,.45)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
     // 고른 사람 이름을 크게, 길면 폭에 맞춰 줄인다
-    const title = who || '마니또';
-    fitFont(g, title, W - 110, 150, 60, '"Jua", sans-serif');
+    // 아무것도 입력하지 않았을 때는 이름 자리를 비워 둔다
+    const title = who || '';
     g.lineJoin = 'round';
-    g.lineWidth = 18; g.strokeStyle = 'rgba(40,10,70,.55)'; g.strokeText(title, W / 2, H * 0.43);
-    g.shadowColor = '#fff'; g.shadowBlur = 30; g.fillStyle = '#fffaf0'; g.fillText(title, W / 2, H * 0.43);
-    g.shadowBlur = 0;
+    g.strokeStyle = 'rgba(40,10,70,.55)';
+    if (title) {
+      fitFont(g, title, W - 110, 150, 60, '"Jua", sans-serif');
+      g.lineWidth = 18; g.strokeText(title, W / 2, H * 0.43);
+      g.shadowColor = '#fff'; g.shadowBlur = 30; g.fillStyle = '#fffaf0'; g.fillText(title, W / 2, H * 0.43);
+      g.shadowBlur = 0;
+    }
     g.font = '58px "Jua", sans-serif';
     g.lineWidth = 10; g.strokeText('님에게 줄 선물은?', W / 2, H * 0.545);
     g.fillStyle = '#ffe9a8'; g.fillText('님에게 줄 선물은?', W / 2, H * 0.545);
