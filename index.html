@@ -168,7 +168,7 @@
     </div>
     <div class="row">
       <span id="progress"></span>
-      <label class="toggle" title="켜 두면 뽑기가 끝날 때마다 아직 안 뽑은 사람 한 명이 자동으로 채워져요"><input type="checkbox" id="autoFill"><span class="knob"></span>자동 채우기</label>
+      <label class="toggle" title="켜 두면 뽑기가 끝날 때마다 아직 안 뽑은 사람 한 명이 자동으로 채워져요"><input type="checkbox" id="autoFill" checked><span class="knob"></span>자동 채우기</label>
       <button class="btn-ghost" id="resetBtn">↺ 처음부터</button>
     </div>
   </section>
@@ -1996,7 +1996,8 @@ function enterPlay() {
 // ---------- 자동 채우기 ----------
 const AUTO_KEY = 'pair-pack-autofill-v1:' + location.pathname;
 const autoFill = $('autoFill');
-try { autoFill.checked = localStorage.getItem(AUTO_KEY) === '1'; } catch (e) { /* 무시 */ }
+// 기본은 켜짐. 직접 끈 경우에만 꺼진 상태로 기억한다
+try { autoFill.checked = localStorage.getItem(AUTO_KEY) !== '0'; } catch (e) { autoFill.checked = true; }
 // 아직 안 뽑은 사람 중 한 명을 무작위로 채운다
 function fillNext() {
   if (!state || !autoFill.checked) return false;
