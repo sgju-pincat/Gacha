@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>짝꿍 카드팩</title>
+<title>마니또 카드팩</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link id="gfont" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&family=Jua&family=Playfair+Display:ital,wght@1,700&display=swap" rel="stylesheet" media="print" onload="this.media='all'; window.__gfLoaded = true">
@@ -144,7 +144,7 @@
   <div id="nogl">🎴</div>
 
   <section id="setup" class="glass hidden">
-    <h1>짝꿍 카드팩</h1>
+    <h1>마니또 카드팩</h1>
     <p>이름을 쉼표(,)로 구분해서 넣어주세요</p>
     <textarea id="namesInput" placeholder="예) 김하늘, 이도윤, 박서연, 최민준" spellcheck="false"></textarea>
     <div id="namesInfo"></div>
@@ -168,7 +168,7 @@
 
   <div id="tearHint" class="float-top glass hidden"><span class="hand">👉</span> 윗부분을 옆으로 쭉 드래그해서 뜯기!</div>
   <div id="caption" class="float-top glass hidden"><div class="who" id="capWho"></div><div class="kind" id="capKind"></div></div>
-  <div id="banner" class="float-top glass serif hidden">🎉 모든 짝꿍 카드를 뽑았어요!</div>
+  <div id="banner" class="float-top glass serif hidden">🎉 모든 마니또 카드를 뽑았어요!</div>
 
   <div id="tearBar" class="float-bottom hidden"><button class="btn-ghost glass" id="autoTearBtn">자동으로 뜯기</button></div>
   <div id="flipBar" class="float-bottom hidden"><button class="btn-gold" id="flipBtn">뒤집기 ✨</button></div>
@@ -450,7 +450,7 @@ function drawCardFront(name, typeIdx, no, total) {
   g.globalAlpha = 1;
   g.textAlign = 'center';
   g.fillStyle = '#6a5a70'; g.font = '28px "Gowun Dodum", sans-serif';
-  g.fillText('나의 짝꿍', W / 2, py + 52);
+  g.fillText('나의 마니또', W / 2, py + 52);
   g.fillStyle = '#2a1838';
   fitFont(g, name, aw - 80, 124, 48, '"Gowun Batang", serif');
   g.fillText(name, W / 2, py + 150);
@@ -483,8 +483,8 @@ function drawCardBack() {
   for (let i = 0; i < 24; i++) { g.rotate(Math.PI / 12); g.lineWidth = i % 2 ? 2 : 4; g.beginPath(); g.moveTo(0, 130); g.lineTo(0, i % 2 ? 200 : 240); g.stroke(); }
   g.restore();
   g.fillStyle = gold; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '700 92px "Gowun Batang", serif';
-  g.fillText('짝꿍', W / 2, H / 2 + 4);
+  g.font = '700 78px "Gowun Batang", serif';
+  g.fillText('마니또', W / 2, H / 2 + 4);
   g.font = '700 30px "Gowun Batang", serif';
   g.fillText('P A I R   C A R D', W / 2, H / 2 + 320);
   return cv;
@@ -530,10 +530,12 @@ function drawPack(v, back, tearFrac, who) {
   g.globalAlpha = 0.08; g.fillStyle = '#fff';
   for (let i = -H; i < W; i += 60) { g.beginPath(); g.moveTo(i, H); g.lineTo(i + 30, H); g.lineTo(i + 30 + H, 0); g.lineTo(i + H, 0); g.fill(); }
   g.restore();
-  // 반짝이 별
+  // 반짝이 별 (팩 종류별 고정 시드: 이름을 다시 그려도 위치가 그대로)
+  let seed = (PACK_VARIANTS.indexOf(v) + 1) * 9973 + (back ? 7 : 0);
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   for (let i = 0; i < 60; i++) {
-    const x = Math.random() * W, y = 80 + Math.random() * (H - 160), s = Math.random() * 7 + 2;
-    g.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.6})`;
+    const x = rnd() * W, y = 80 + rnd() * (H - 160), s = rnd() * 7 + 2;
+    g.fillStyle = `rgba(255,255,255,${0.3 + rnd() * 0.6})`;
     g.beginPath();
     g.moveTo(x, y - s); g.lineTo(x + s * 0.25, y - s * 0.25); g.lineTo(x + s, y); g.lineTo(x + s * 0.25, y + s * 0.25);
     g.lineTo(x, y + s); g.lineTo(x - s * 0.25, y + s * 0.25); g.lineTo(x - s, y); g.lineTo(x - s * 0.25, y - s * 0.25); g.fill();
@@ -561,7 +563,7 @@ function drawPack(v, back, tearFrac, who) {
     glow.addColorStop(0, 'rgba(255,255,255,.45)'); glow.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = glow; g.fillRect(0, 0, W, H);
     // 고른 사람 이름을 크게, 길면 폭에 맞춰 줄인다
-    const title = who || '짝꿍';
+    const title = who || '마니또';
     fitFont(g, title, W - 110, 150, 60, '"Jua", sans-serif');
     g.lineJoin = 'round';
     g.lineWidth = 18; g.strokeStyle = 'rgba(40,10,70,.55)'; g.strokeText(title, W / 2, H * 0.43);
@@ -580,7 +582,7 @@ function drawPack(v, back, tearFrac, who) {
     g.font = 'italic 700 50px "Playfair Display", serif';
     g.fillText(EVENT_TITLE, W / 2, H * 0.42);
     g.font = '26px "Gowun Dodum", sans-serif';
-    ['이 팩에는 짝꿍 카드 1장이 들어 있어요', '레인보우 · 아이스 · 갤럭시 · 골드 · 오로라 · 프리즘', '어떤 카드가 나올지는 열어봐야 알아요!'].forEach((t, i) => g.fillText(t, W / 2, H * 0.52 + i * 44));
+    ['이 팩에는 마니또 카드 1장이 들어 있어요', '레인보우 · 아이스 · 갤럭시 · 골드 · 오로라 · 프리즘', '어떤 카드가 나올지는 열어봐야 알아요!'].forEach((t, i) => g.fillText(t, W / 2, H * 0.52 + i * 44));
   }
   return cv;
 }
@@ -1603,6 +1605,12 @@ pickList.addEventListener('pointerdown', e => {
   if (li) choose(li.dataset.name);
 });
 
+// 팩에 쓸 이름: 고른 이름, 없으면 지금 입력 중인 글자 (너무 길면 자른다)
+function packLabel() {
+  if (picked) return picked;
+  return [...pickInput.value.replace(/\s+/g, '')].slice(0, 12).join('');
+}
+
 function updateUI() {
   if (!state) return;
   const count = drawnCount();
@@ -1610,7 +1618,7 @@ function updateUI() {
   $('progress').textContent = `${count} / ${state.names.length}명 완료`;
   if (picked && state.drawn[picked]) { picked = ''; pickInput.value = ''; }
   drawBtn.disabled = busy || !picked;
-  if (!busy) gfx?.setPackName(picked);
+  if (!busy) gfx?.setPackName(packLabel());
   pickInput.disabled = busy || done;
   pickInput.placeholder = done ? '모두 뽑았어요' : '내 이름 검색';
   shuffleBtn.disabled = busy || count > 0;
@@ -1641,7 +1649,7 @@ async function draw() {
       await gfx.waitTear();
       show('tearHint', false); show('tearBar', false);
       await gfx.drawOut(target, type, no, state.names.length);
-      $('capWho').textContent = `${giver}님의 짝꿍 카드`;
+      $('capWho').textContent = `${giver}님의 마니또 카드`;
       $('capKind').textContent = '';
       show('caption'); show('flipBar');
       await gfx.waitFlip('flipBtn');
@@ -1655,7 +1663,7 @@ async function draw() {
   saveDrawResult();
   // WebGL 컨텍스트가 유실되었으면 화면에 카드가 그려지지 않으므로 모달로 보여준다
   if (gfx && !gfxFailed && !gfx.isLost()) {
-    $('capWho').textContent = `${giver}님의 짝꿍은`;
+    $('capWho').textContent = `${giver}님의 마니또는`;
     $('capKind').textContent = `✨ ${EVENT_TITLE} ✨`;
     show('caption');
     show('okBar');
@@ -1664,7 +1672,7 @@ async function draw() {
     show('caption', false);
   } else {
     show('caption', false);
-    $('fbWho').textContent = `${giver}님의 짝꿍은`;
+    $('fbWho').textContent = `${giver}님의 마니또는`;
     $('fbName').textContent = target;
     show('fallback');
     await waitClick('fbOk');
